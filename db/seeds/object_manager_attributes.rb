@@ -61,7 +61,7 @@ ObjectManager::Attribute.add(
   object:      'Ticket',
   name:        'customer_id',
   display:     __('Customer'),
-  data_type:   'user_autocompletion',
+  data_type:   'select',
   data_option: {
     relation:       'User',
     autocapitalize: false,
