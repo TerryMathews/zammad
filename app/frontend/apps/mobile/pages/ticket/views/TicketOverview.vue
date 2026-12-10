@@ -193,6 +193,7 @@ const showRefetch = ref(false)
           :overview-ticket-count="selectedOverview.ticketCount"
           :order-by="orderBy"
           :order-direction="orderDirection"
+          :group-by="overview?.groupBy"
           :max-count="MAX_COUNT"
           :hidden-columns="hiddenColumns"
           @refetch="showRefetch = $event"
