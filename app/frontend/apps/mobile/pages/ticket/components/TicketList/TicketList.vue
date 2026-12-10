@@ -22,6 +22,7 @@ interface Props {
   orderBy: string
   hiddenColumns: string[]
   orderDirection: EnumOrderDirection
+  groupBy?: string | null
 }
 
 const props = defineProps<Props>()
@@ -29,6 +30,10 @@ const emit = defineEmits<{
   refetch: [status: boolean]
 }>()
 const TICKETS_COUNT = 10
+
+const showsLocation = computed(() => {
+  return !props.hiddenColumns.includes('location')
+})
 
 const ticketsQueryVariables = computed(() => {
   return {
@@ -38,6 +43,7 @@ const ticketsQueryVariables = computed(() => {
     orderDirection: props.orderDirection,
     showUpdatedBy: !props.hiddenColumns.includes('updated_by'),
     showPriority: !props.hiddenColumns.includes('priority'),
+    withObjectAttributes: showsLocation.value || proprs.groupBy === 'location',
   }
 })
 
@@ -58,6 +64,37 @@ watchEffect(() => {
 const tickets = computed(() => edgesToArray(ticketsResult.value?.ticketsByOverview))
 
 const totalCount = computed(() => ticketsResult.value?.ticketsByOverview.totalCount || 0)
+
+const getLocationLabel = (ticket: (typeof tickets.value)[number]): string => {
+  const attr = ticket.objectAttributeValues?.find(
+    (item) => item.attribute?.name === 'location',
+  )
+  return (attr?.renderedValue || attr?.value || '-') as string
+}
+
+const isGroupedByLocation = computed(() => props.groupBy === 'location')
+
+const ticketGroups = computed(() => {
+  if (!isGroupedByLocation.value) {
+    return [{ key: 'all', label: null, items: tickets.value }]
+  }
+
+  const groups = new Map<string, typeof tickets.value>()
+
+  for (const ticket of tickets.value) {
+    const label = getLocationLabel(ticket)
+    if (!groups.has(label)) {
+      groups.set(label, [])
+    }
+    groups.get(label)!.push(ticket)
+  }
+
+  return Array.from(groups.entries()).map(([label, items]) => ({
+    key: label,
+    label,
+    items,
+  }))
+})
 
 const pagination = usePagination(ticketsQuery, 'ticketsByOverview', TICKETS_COUNT)
 
@@ -114,13 +151,29 @@ useInfiniteScroll(
       aria-live="polite"
       :aria-busy="loading"
     >
-      <CommonLink
-        v-for="ticket in tickets"
-        :key="ticket.id"
-        :link="`/tickets/${ticket.internalId}`"
+      <div
+        v-for="(group, groupIndex) in ticketGroups"
+        :key="group.key"
+        :class="[
+          isGroupedByLocation && groupIndex > 0
+            ? 'mt-3 border-t-2 border-gray-300 pt-3 dark:border-neutral-700'
+            : '',
+        ]"
       >
-        <TicketItem :entity="ticket" />
-      </CommonLink>
+        <div
+          v-if="group.label"
+          class="px-4 py-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-neutral-400"
+        >
+          {{ group.label }}
+        </div>
+        <CommonLink
+          v-for="ticket in group.items"
+          :key="ticket.id"
+          :link="`/tickets/${ticket.internalId}`"
+        >
+          <TicketItem :entity="ticket" :show-location="showsLocation" />
+        </CommonLink>
+      </div>
       <div v-if="canLoadMore" class="mb-4 px-3">
         <FormKit
           wrapper-class="mt-4 text-base flex grow justify-center items-center"
