@@ -11,9 +11,12 @@ import { type TicketItemData } from './types.ts'
 
 export interface Props {
   entity: TicketItemData
+  showLocation?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  showLocation: false,
+})
 
 const { stringUpdated } = useEditedBy(toRef(props, 'entity'))
 
@@ -24,6 +27,28 @@ const customer = computed(() => {
   if (fullname === '-') return ''
   return fullname
 })
+
+const formattedTitle = computed(() => {
+  if (!props.showLocation) return props.entity.title
+
+  const objectAttributeValues = (
+    props.entity as TicketItemData & {
+      objectAttributeValues?: Array<{
+        attribute?: { name?: string | null } | null
+        value?: unknown
+        renderedValue?: string | null
+      }> | null
+    }
+  ).objectAttributeValues
+
+  const locationAttr = objectAttributeValues?.find(
+    (item) => item.attribute?.name === 'location',
+  )
+  const location = (locationAttr?.renderedValue || locationAttr?.value || '') as string
+
+  return location ? `${location} - ${props.entity.title}` : props.entity.title
+})
+  
 </script>
 
 <template>
@@ -55,7 +80,7 @@ const customer = computed(() => {
         </span>
         <span class="mb-1 line-clamp-3 text-lg leading-5 font-bold whitespace-normal">
           <slot>
-            {{ entity.title }}
+            {{ formattedTitle }}
           </slot>
         </span>
         <div v-if="stringUpdated" data-test-id="stringUpdated" class="truncate text-gray">
